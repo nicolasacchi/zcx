@@ -13,14 +13,14 @@ func init() {
 func newAuditCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "audit",
-		Short: "Audit prompt size, custom tools, variables and (from the cache) rating and lead coverage",
+		Short: "Audit rules size, custom tools, variables and (from the cache) rating and lead coverage",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			e, err := getEnv(true, false)
 			if err != nil {
 				return err
 			}
-			p, err := e.Client.GetPrompt(ctx(), e.ChatID)
+			rules, err := e.Client.ListRules(ctx(), e.ChatID)
 			if err != nil {
 				return err
 			}
@@ -32,10 +32,15 @@ func newAuditCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			runes := len([]rune(p.MasterPrompt))
 			pct := 0.0
-			if p.MasterPromptMaxLength > 0 {
-				pct = round1(float64(runes) * 100 / float64(p.MasterPromptMaxLength))
+			if rules.RulesMaxLength > 0 {
+				pct = round1(float64(rules.ActiveInstructionsLength) * 100 / float64(rules.RulesMaxLength))
+			}
+			activeRules := 0
+			for _, r := range rules.Rules {
+				if r.Active {
+					activeRules++
+				}
 			}
 			active := 0
 			for _, t := range tools {
@@ -49,7 +54,7 @@ func newAuditCmd() *cobra.Command {
 			}
 			report := map[string]any{
 				"chat_id":      e.ChatID,
-				"prompt":       map[string]any{"length": runes, "max_length": p.MasterPromptMaxLength, "percent_used": pct},
+				"rules":        map[string]any{"count": len(rules.Rules), "active": activeRules, "length": rules.ActiveInstructionsLength, "max_length": rules.RulesMaxLength, "percent_used": pct},
 				"custom_tools": map[string]any{"count": len(tools), "active": active},
 				"variables":    varRows,
 				"cache":        auditCache(e),

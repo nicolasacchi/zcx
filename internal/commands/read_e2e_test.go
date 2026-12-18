@@ -38,8 +38,12 @@ func readHandler(t *testing.T) http.HandlerFunc {
 			_ = enc.Encode(map[string]any{"custom_tools": []map[string]any{{"id": 3, "name": "t1", "active": true}, {"id": 4, "name": "t2", "active": false}}, "pagination": map[string]any{"page": 1}})
 		case strings.HasSuffix(r.URL.Path, "/variables"):
 			_ = enc.Encode(map[string]any{"variables": []map[string]any{{"id": 1, "name": "API_KEY", "has_value": true}}, "pagination": map[string]any{"page": 1}})
-		case strings.HasSuffix(r.URL.Path, "/prompt"):
-			_ = enc.Encode(map[string]any{"prompt": map[string]any{"chat_id": 40404, "master_prompt": "0123456789", "master_prompt_max_length": 100}})
+		case strings.HasSuffix(r.URL.Path, "/rules"):
+			_ = enc.Encode(map[string]any{"rules": []map[string]any{
+				{"id": 31, "name": "Returns", "instructions": "Returns are free.", "channels": []string{"all channels"}, "active": true, "kind": "custom"},
+				{"id": 32, "name": "Off", "instructions": "Unused.", "channels": []string{"all channels"}, "active": false, "kind": "generated"}},
+				"active_instructions_length": 10, "rules_max_length": 100, "master_prompt_max_length": 100,
+				"pagination": map[string]any{"page": 1, "has_next_page": false}})
 		default:
 			http.NotFound(w, r)
 		}
@@ -102,14 +106,14 @@ func TestAuditWithoutAndWithCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gjson.Get(out, "prompt.percent_used").Float() != 10 || gjson.Get(out, "custom_tools.active").Int() != 1 || gjson.Get(out, "cache.available").Bool() {
+	if gjson.Get(out, "rules.percent_used").Float() != 10 || gjson.Get(out, "rules.active").Int() != 1 || gjson.Get(out, "rules.count").Int() != 2 || gjson.Get(out, "custom_tools.active").Int() != 1 || gjson.Get(out, "cache.available").Bool() {
 		t.Errorf("%s", out)
 	}
 
 	// seed a cache: runZcx isolates XDG_DATA_HOME, so seed through a handler hook
 	rate := "up"
 	seed := func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/prompt") {
+		if strings.HasSuffix(r.URL.Path, "/rules") {
 			s, err := store.OpenAt(os.Getenv("XDG_DATA_HOME")+"/zcx", "40404")
 			if err != nil {
 				t.Error(err)
@@ -129,5 +133,20 @@ func TestAuditWithoutAndWithCache(t *testing.T) {
 	}
 	if gjson.Get(out, "cache.rating_coverage").Float() != 0.5 || gjson.Get(out, "cache.lead_coverage").Float() != 0.5 || gjson.Get(out, "cache.conversations").Int() != 2 {
 		t.Errorf("%s", out)
+	}
+}
+
+func TestRulesList(t *testing.T) {
+	t.Setenv("ZCX_CHAT_ID", "40404")
+	cap, out, _, err := runZcx(t, readHandler(t), "rules", "list", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gjson.Get(out, "rules.#").Int() != 2 || gjson.Get(out, "rules.0.name").String() != "Returns" ||
+		gjson.Get(out, "rules_max_length").Int() != 100 || gjson.Get(out, "active_instructions_length").Int() != 10 {
+		t.Fatalf("%s", out)
+	}
+	if len(cap.Requests) != 1 || cap.Requests[0].Method != http.MethodGet {
+		t.Fatalf("requests %v", cap.Paths())
 	}
 }
