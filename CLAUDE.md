@@ -6,7 +6,7 @@ Go CLI for the **Zipchat Backend API**. Dual-audience output (human tables / LLM
 
 ## HARD RULES
 
-- **The bot is LIVE with customers. Never send PATCH, POST, PUT or DELETE to app.zipchat.ai** from tests, scripts or manual runs. GET is fine. Prompt write paths (`prompt push`/`restore`) are tested ONLY against `httptest` servers. Live, `prompt push` may only run with `--dry-run`.
+- **The bot is LIVE with customers. Never send PATCH, POST, PUT or DELETE to app.zipchat.ai** from tests, scripts or manual runs. GET is fine. zcx has no write verbs; the removed `prompt` verbs fail fast without an API call. Any future write is tested ONLY against `httptest` servers.
 - Never print, log or write the token (`ZIPCHAT_API_TOKEN`, `~/.config/zipchat/env`).
 - **Fixtures must be synthetic.** Never copy real conversation content into the repo: it contains customer PII. The local cache (`~/.local/share/zcx`) is PII too.
 - Tests point the client at `httptest` via `ZCX_BASE_URL` and use temp `XDG_DATA_HOME`/HOME.
@@ -21,7 +21,7 @@ TTY: table. Non-TTY/`--json`/`--jq`: JSON (`--jq` is gjson, not jq). `CLAUDECODE
 
 ## Write safety
 
-The only mutation is the prompt (`prompt push`, `prompt restore`). Order: trim/reject blank, GET live, base-sha check (exit 6), max length, diff, no-op if identical, clicore confirm gate (`--yes` / `--dry-run`), local backup before PATCH, single PATCH never retried, re-GET and verify. Any new write must go through the same confirm gate and a pre-write backup.
+zcx currently has no mutation: the vendor removed the master prompt endpoint (use `zcx rules list`), and `prompt get/pull/diff/push/restore` return a `deprecated_endpoint` error (exit 6) before any request. Any new write must go through the clicore confirm gate (`--yes` / `--dry-run`) and a pre-write backup.
 
 ## Architecture
 

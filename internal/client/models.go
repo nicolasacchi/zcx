@@ -83,7 +83,29 @@ type Conversation struct {
 	MessagesPagination       *Pagination `json:"messages_pagination,omitempty"`
 }
 
-// Prompt is the chat's master prompt.
+// Rule is one of the agent's instructions. Turned-on rules together make up
+// the agent's prompt.
+type Rule struct {
+	ID                    int64      `json:"id"`
+	Name                  string     `json:"name"`
+	Instructions          string     `json:"instructions"`
+	Channels              []string   `json:"channels"`
+	Active                bool       `json:"active"`
+	Kind                  string     `json:"kind"`
+	InstructionsMaxLength int        `json:"instructions_max_length"`
+	CreatedAt             *time.Time `json:"created_at,omitempty"`
+	UpdatedAt             *time.Time `json:"updated_at,omitempty"`
+}
+
+// RuleList is every rule of a chat plus the shared length budget.
+type RuleList struct {
+	Rules                    []Rule `json:"rules"`
+	ActiveInstructionsLength int    `json:"active_instructions_length"`
+	RulesMaxLength           int    `json:"rules_max_length"`
+}
+
+// Prompt is the chat's master prompt. The vendor removed the endpoint it was
+// read from; rules replace it.
 type Prompt struct {
 	ChatID                int64  `json:"chat_id"`
 	MasterPrompt          string `json:"master_prompt"`

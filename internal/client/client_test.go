@@ -506,3 +506,23 @@ func TestParallel429RetriedForGetNotPatch(t *testing.T) {
 		t.Fatalf("PATCH: %v patches=%d", err, patches.Load())
 	}
 }
+
+func TestListRulesPaginatesAndFallsBackToOldLimitName(t *testing.T) {
+	c := newTest(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/chats/1/rules" || r.Method != http.MethodGet {
+			http.NotFound(w, r)
+			return
+		}
+		if r.URL.Query().Get("page") == "2" {
+			writeJSON(w, 200, map[string]any{"rules": []map[string]any{{"id": 2, "name": "b", "active": true}},
+				"active_instructions_length": 7, "master_prompt_max_length": 500, "pagination": map[string]any{"has_next_page": false}})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"rules": []map[string]any{{"id": 1, "name": "a", "active": false}},
+			"active_instructions_length": 7, "master_prompt_max_length": 500, "pagination": map[string]any{"has_next_page": true}})
+	})
+	rl, err := c.ListRules(context.Background(), "1")
+	if err != nil || len(rl.Rules) != 2 || rl.RulesMaxLength != 500 || rl.ActiveInstructionsLength != 7 {
+		t.Fatalf("%v %+v", err, rl)
+	}
+}

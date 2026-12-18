@@ -216,6 +216,42 @@ func (c *Client) GetConversation(ctx context.Context, chatID string, id int64) (
 	return cv, nil
 }
 
+// ListRules returns every rule of the chat, following pagination, with the
+// length budget reported by the list response.
+func (c *Client) ListRules(ctx context.Context, chatID string) (*RuleList, error) {
+	out := &RuleList{Rules: []Rule{}}
+	for page := 1; ; page++ {
+		q := url.Values{}
+		q.Set("page", strconv.Itoa(page))
+		q.Set("per_page", strconv.Itoa(MaxPerPage))
+		raw, err := c.do(ctx, http.MethodGet, chatPath(chatID, "rules"), q, nil)
+		if err != nil {
+			return nil, err
+		}
+		items, p, err := pageOf[Rule](raw, "rules")
+		if err != nil {
+			return nil, fmt.Errorf("decode rules: %w", err)
+		}
+		var meta struct {
+			Active          int `json:"active_instructions_length"`
+			RulesMax        int `json:"rules_max_length"`
+			MasterPromptMax int `json:"master_prompt_max_length"`
+		}
+		if err := json.Unmarshal(raw, &meta); err != nil {
+			return nil, fmt.Errorf("decode rules: %w", err)
+		}
+		out.Rules = append(out.Rules, items...)
+		out.ActiveInstructionsLength = meta.Active
+		out.RulesMaxLength = meta.RulesMax
+		if out.RulesMaxLength == 0 {
+			out.RulesMaxLength = meta.MasterPromptMax
+		}
+		if !p.HasNextPage || len(items) == 0 || page >= 10000 {
+			return out, nil
+		}
+	}
+}
+
 // GetPrompt returns the master prompt and its maximum length.
 func (c *Client) GetPrompt(ctx context.Context, chatID string) (*Prompt, error) {
 	var out struct {
