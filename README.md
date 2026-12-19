@@ -94,10 +94,10 @@ Notes:
 | 0 | success |
 | 1 | generic / network |
 | 2 | auth failed / forbidden (401, 403, missing token) |
-| 3 | validation (422, bad args) |
+| 3 | validation (400, 409, 422, bad args) |
 | 4 | not found (404) |
 | 5 | rate limited (429) |
-| 6 | write refused (`write_locked`: missing `--yes`, base-sha mismatch) |
+| 6 | refused: `write_locked` (a write without `--yes`) or `deprecated_endpoint` (removed `prompt` verbs) |
 | 7 | async timeout |
 
 ## Local cache and PII warning

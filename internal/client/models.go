@@ -104,14 +104,6 @@ type RuleList struct {
 	RulesMaxLength           int    `json:"rules_max_length"`
 }
 
-// Prompt is the chat's master prompt. The vendor removed the endpoint it was
-// read from; rules replace it.
-type Prompt struct {
-	ChatID                int64  `json:"chat_id"`
-	MasterPrompt          string `json:"master_prompt"`
-	MasterPromptMaxLength int    `json:"master_prompt_max_length"`
-}
-
 // CustomTool is a per-chat action ("skill") the AI can invoke.
 type CustomTool struct {
 	ID                   int64      `json:"id"`

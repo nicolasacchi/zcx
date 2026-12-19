@@ -35,15 +35,9 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("API error %d", e.Status)
 }
 
-// ExitCode follows the fleet table (auth=2, validation=3, not_found=4,
-// rate_limited=5, write_locked=6, else 1). Zipchat returns 422 where the table
-// expects 400, so 422 maps to 3.
-func (e *APIError) ExitCode() int {
-	if e.Status == http.StatusUnprocessableEntity {
-		return 3
-	}
-	return cierrors.ExitCodeFor(e.Status, e.Kind)
-}
+// ExitCode follows the fleet table (auth=2, validation=3 for 400/409/422,
+// not_found=4, rate_limited=5, write_locked=6, else 1).
+func (e *APIError) ExitCode() int { return cierrors.ExitCodeFor(e.Status, e.Kind) }
 
 // HintFor returns the actionable hint for an HTTP failure. method matters for
 // 403: on a PATCH it means the user token's role is read-only.
@@ -68,9 +62,6 @@ func HintFor(method string, status int) string {
 
 func parseError(method string, status int, body []byte) *APIError {
 	e := &APIError{Status: status, Kind: cierrors.KindForStatus(status)}
-	if status == http.StatusUnprocessableEntity {
-		e.Kind = "validation"
-	}
 	var env struct {
 		Error   json.RawMessage `json:"error"`
 		Errors  json.RawMessage `json:"errors"`

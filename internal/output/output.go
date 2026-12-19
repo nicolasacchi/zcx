@@ -17,7 +17,9 @@ func IsJSON(jsonFlag bool, jqFilter string) bool { return cliout.IsJSON(jsonFlag
 
 // CapArray applies the agent row cap (explicit --limit wins; CLAUDECODE gets
 // 100) to a top-level JSON array, noting the truncation on stderr.
-func CapArray(data []byte, userLimit int) []byte { return cliout.CapAgentArray(data, userLimit) }
+func CapArray(data []byte, userLimit int) []byte {
+	return cliout.CapAgentArrayFlag(data, userLimit, "limit")
+}
 
 // PrintData outputs data as a table (TTY + registered command) or JSON.
 func PrintData(command string, data json.RawMessage, jsonMode bool, jqFilter string) error {

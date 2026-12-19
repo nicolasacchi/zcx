@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nicolasacchi/clicore/confirm"
 	"github.com/nicolasacchi/zcx/internal/client"
 	"github.com/nicolasacchi/zcx/internal/config"
 	"github.com/nicolasacchi/zcx/internal/output"
@@ -159,13 +158,6 @@ func printValue(command string, v any) error {
 		return err
 	}
 	return printData(command, b)
-}
-
-// gateWrite is the standard preamble of a state-changing verb (clicore confirm
-// gate). handled=true means return err immediately: either --dry-run printed
-// the preview (err nil) or the gate refused with write_locked (exit 6).
-func gateWrite(action string) (handled bool, err error) {
-	return confirm.Gate(os.Stdout, yesFlag, dryRunFlag, action)
 }
 
 // dirModeProblems lists paths under root whose permissions are looser than
