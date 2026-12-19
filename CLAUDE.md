@@ -17,11 +17,11 @@ Token: `--token` > `ZIPCHAT_API_TOKEN` > `~/.config/zipchat/env` > `~/.config/zc
 
 ## Output and exit codes
 
-TTY: table. Non-TTY/`--json`/`--jq`: JSON (`--jq` is gjson, not jq). `CLAUDECODE=1`: 100-row cap + truncated marker. Exit codes from `clicore/cierrors`: 0 ok, 1 generic/network, 2 auth, 3 validation, 4 not found, 5 rate limited, 6 write refused (`write_locked`), 7 async timeout.
+TTY: table. Non-TTY/`--json`/`--jq`: JSON (`--jq` is gjson, not jq). `CLAUDECODE=1`: 100-row cap + truncated marker. Exit codes from `clicore/cierrors`: 0 ok, 1 generic/network, 2 auth, 3 validation (400/409/422), 4 not found, 5 rate limited, 6 write refused (`write_locked`), 7 async timeout.
 
 ## Write safety
 
-zcx currently has no mutation: the vendor removed the master prompt endpoint (use `zcx rules list`), and `prompt get/pull/diff/push/restore` return a `deprecated_endpoint` error (exit 6) before any request. Any new write must go through the clicore confirm gate (`--yes` / `--dry-run`) and a pre-write backup.
+zcx currently has no mutation: the vendor removed the master prompt endpoint (use `zcx rules list`), and `prompt get/pull/diff/push/restore` return a `deprecated_endpoint` error (exit 6) before any request. `--yes` and `--dry-run` are accepted but have no effect today. A new write must go through `clicore/confirm` (`Gate`, `DryRun` at the client chokepoint), be sent exactly once (the client retries GET only; if a read ever needs POST, register `httpclient.WithReadOnlyPOST`), and take a pre-write backup.
 
 ## Architecture
 
@@ -34,8 +34,7 @@ internal/
   store/                   per-chat cache: conversations/, prompts/, state.json
   syncer/                  incremental sync
   analytics/               KPI computation (stats, escalations)
-  promptops/               push/restore safety sequence
-  redact/ textdiff/ timeparse/ output/
+  redact/ timeparse/ output/
 docs/zipchat-backend-api.md   (local vendor copy, gitignored)
 ```
 

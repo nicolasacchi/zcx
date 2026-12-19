@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -22,6 +21,17 @@ func newTest(t *testing.T, h http.HandlerFunc) *Client {
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	return New(Options{Token: "zcu-test", BaseURL: srv.URL + "/api/v1", MaxRetries: zero()})
+}
+
+// probeGet sends one GET through the retrying chokepoint.
+func probeGet(c *Client) ([]byte, error) {
+	return c.do(context.Background(), http.MethodGet, "probe", nil, nil)
+}
+
+// probeWrite sends one state-changing request (the client has no write verb
+// today; this keeps the "a write is sent exactly once" guarantee covered).
+func probeWrite(c *Client, method string) ([]byte, error) {
+	return c.do(context.Background(), method, "probe", nil, map[string]string{"k": "v"})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -121,29 +131,6 @@ func TestGetConversationAllMessagePages(t *testing.T) {
 	}
 }
 
-func TestPromptRoundTrip(t *testing.T) {
-	var gotBody map[string]string
-	var method string
-	c := newTest(t, func(w http.ResponseWriter, r *http.Request) {
-		method = r.Method
-		if r.Method == http.MethodPatch {
-			b, _ := io.ReadAll(r.Body)
-			_ = json.Unmarshal(b, &gotBody)
-		}
-		writeJSON(w, 200, map[string]any{"prompt": map[string]any{"chat_id": 1, "master_prompt": "new", "master_prompt_max_length": 10000}})
-	})
-	p, err := c.GetPrompt(context.Background(), "1")
-	if err != nil || p.MasterPromptMaxLength != 10000 {
-		t.Fatalf("%v %+v", err, p)
-	}
-	if _, err := c.UpdatePrompt(context.Background(), "1", "new"); err != nil {
-		t.Fatal(err)
-	}
-	if method != http.MethodPatch || gotBody["master_prompt"] != "new" {
-		t.Errorf("%s %v", method, gotBody)
-	}
-}
-
 func TestErrorMapping(t *testing.T) {
 	cases := []struct {
 		status int
@@ -156,15 +143,16 @@ func TestErrorMapping(t *testing.T) {
 		{401, "GET", map[string]string{"error": "Unauthorized"}, 2, "Unauthorized", "doctor"},
 		{403, "PATCH", map[string]string{"error": "Forbidden"}, 2, "Forbidden", "read-only"},
 		{404, "GET", map[string]string{"error": "Conversation not found"}, 4, "Conversation not found", "not found"},
+		{409, "PATCH", map[string]string{"error": "Conflict"}, 3, "Conflict", ""},
 		{422, "PATCH", map[string]any{"errors": []string{"too long", "blank"}}, 3, "too long; blank", "unprocessable"},
 	}
 	for _, tc := range cases {
 		c := newTest(t, func(w http.ResponseWriter, r *http.Request) { writeJSON(w, tc.status, tc.body) })
 		var err error
 		if tc.method == "PATCH" {
-			_, err = c.UpdatePrompt(context.Background(), "1", "x")
+			_, err = probeWrite(c, http.MethodPatch)
 		} else {
-			_, err = c.GetPrompt(context.Background(), "1")
+			_, err = probeGet(c)
 		}
 		var ae *APIError
 		if !errors.As(err, &ae) {
@@ -184,7 +172,7 @@ func TestRetriesExhausted429(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := New(Options{Token: "t", BaseURL: srv.URL, MaxRetries: zero()})
-	_, err := c.GetPrompt(context.Background(), "1")
+	_, err := probeGet(c)
 	var ae *APIError
 	if !errors.As(err, &ae) || ae.Status != 429 || ae.ExitCode() != 5 {
 		t.Fatalf("%v", err)
@@ -211,7 +199,7 @@ func TestPatchNotRetriedOnNetworkError(t *testing.T) {
 	defer srv.Close()
 	three := 3
 	c := New(Options{Token: "t", BaseURL: srv.URL, MaxRetries: &three})
-	if _, err := c.UpdatePrompt(context.Background(), "1", "x"); err == nil {
+	if _, err := probeWrite(c, http.MethodPatch); err == nil {
 		t.Fatal("expected network error")
 	}
 	if hits.Load() != 1 {
@@ -311,7 +299,7 @@ func TestRetry429WaitsForReset(t *testing.T) {
 	c := New(Options{Token: "t", BaseURL: srv.URL})
 	var slept []time.Duration
 	c.sleep = func(_ context.Context, d time.Duration) error { slept = append(slept, d); return nil }
-	if _, err := c.GetPrompt(context.Background(), "1"); err != nil {
+	if _, err := probeGet(c); err != nil {
 		t.Fatal(err)
 	}
 	if hits.Load() != 2 || len(slept) != 1 || slept[0] < time.Second || slept[0] > 4*time.Second {
@@ -332,7 +320,7 @@ func TestRetry429BoundedAttempts(t *testing.T) {
 	c := New(Options{Token: "t", BaseURL: srv.URL})
 	c.sleep = func(context.Context, time.Duration) error { return nil }
 	var ae *APIError
-	if _, err := c.GetPrompt(context.Background(), "1"); !errors.As(err, &ae) || ae.Status != 429 {
+	if _, err := probeGet(c); !errors.As(err, &ae) || ae.Status != 429 {
 		t.Fatalf("%v", err)
 	}
 	if hits.Load() != 6 {
@@ -340,8 +328,12 @@ func TestRetry429BoundedAttempts(t *testing.T) {
 	}
 }
 
-func TestPatchNeverRetriedOn5xxOr429(t *testing.T) {
-	for _, status := range []int{502, 429} {
+func TestWriteNeverRetriedOn5xxOr429(t *testing.T) {
+	for _, tc := range []struct {
+		method string
+		status int
+	}{{http.MethodPatch, 502}, {http.MethodPatch, 429}, {http.MethodPost, 503}, {http.MethodPost, 429}, {http.MethodDelete, 502}} {
+		status := tc.status
 		var hits atomic.Int32
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			hits.Add(1)
@@ -349,12 +341,12 @@ func TestPatchNeverRetriedOn5xxOr429(t *testing.T) {
 		}))
 		c := New(Options{Token: "t", BaseURL: srv.URL})
 		c.sleep = func(context.Context, time.Duration) error { return nil }
-		if _, err := c.UpdatePrompt(context.Background(), "1", "x"); err == nil {
+		if _, err := probeWrite(c, tc.method); err == nil {
 			t.Fatal("expected error")
 		}
 		srv.Close()
 		if hits.Load() != 1 {
-			t.Fatalf("status %d: PATCH sent %d times", status, hits.Load())
+			t.Fatalf("%s %d: sent %d times", tc.method, status, hits.Load())
 		}
 	}
 }
@@ -371,7 +363,7 @@ func TestGet5xxRetried(t *testing.T) {
 	defer srv.Close()
 	c := New(Options{Token: "t", BaseURL: srv.URL})
 	c.sleep = func(context.Context, time.Duration) error { return nil }
-	if _, err := c.GetPrompt(context.Background(), "1"); err != nil || hits.Load() != 3 {
+	if _, err := probeGet(c); err != nil || hits.Load() != 3 {
 		t.Fatalf("%v %d", err, hits.Load())
 	}
 }
@@ -441,7 +433,7 @@ func TestParallelGetsStayUnderWindow(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for range 15 {
-				if _, err := c.GetPrompt(context.Background(), "1"); err != nil {
+				if _, err := probeGet(c); err != nil {
 					fails.Add(1)
 				}
 			}
@@ -499,10 +491,10 @@ func TestParallel429RetriedForGetNotPatch(t *testing.T) {
 	defer srv.Close()
 	c := New(Options{Token: "t", BaseURL: srv.URL})
 	c.sleep = func(context.Context, time.Duration) error { return nil }
-	if _, err := c.GetPrompt(context.Background(), "1"); err != nil || gets.Load() != 2 {
+	if _, err := probeGet(c); err != nil || gets.Load() != 2 {
 		t.Fatalf("GET: %v gets=%d", err, gets.Load())
 	}
-	if _, err := c.UpdatePrompt(context.Background(), "1", "x"); err == nil || patches.Load() != 1 {
+	if _, err := probeWrite(c, http.MethodPatch); err == nil || patches.Load() != 1 {
 		t.Fatalf("PATCH: %v patches=%d", err, patches.Load())
 	}
 }

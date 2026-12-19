@@ -1,7 +1,7 @@
 // Package client is the typed Zipchat Backend API client. It sits on the
-// fleet-shared clicore/httpclient (retries 429/5xx for any method, never
-// retries POST/PATCH after a network error) and adds bearer auth, rate-limit
-// awareness (X-RateLimit-*) and APIError mapping with hints.
+// fleet-shared clicore/httpclient (transport, with its own retries disabled)
+// and adds bearer auth, rate-limit awareness (X-RateLimit-*), a GET-only retry
+// loop and APIError mapping with hints.
 package client
 
 import (
@@ -43,7 +43,7 @@ type Options struct {
 	Verbose    bool
 	HTTPClient *http.Client // tests; default 60 s timeout client
 	// MaxRetries bounds retries of GET on 5xx/network errors (default 3) and of
-	// any request on 429 (default 5). Tests pass 0. PATCH is never retried.
+	// GET on 429 (default 5). Tests pass 0. A non-GET request is sent exactly once.
 	MaxRetries *int
 	// OnRateWait, if set, is called with the sleep duration before the client
 	// pauses for the rate limit (used for progress messages on stderr).
@@ -118,8 +118,9 @@ func New(o Options) *Client {
 		rt = http.DefaultTransport
 	}
 	hc.Transport = &observingTransport{base: rt, c: c}
-	// The retry loop lives in do(): clicore retries any method on 429/5xx and
-	// drops response headers when retries run out, so it is disabled here.
+	// The retry loop lives in do(): clicore drops response headers when its
+	// retries run out, so they are disabled here. Only GET is retried, so no
+	// httpclient.WithReadOnlyPOST predicate is needed (zcx sends no POST).
 	c.http = httpclient.New(base, bearer{c}, httpclient.WithVerbose(o.Verbose),
 		httpclient.WithHTTPClient(&hc), httpclient.WithMaxRetries(0))
 	return c
@@ -368,7 +369,7 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values, body
 		if resp != nil {
 			status = resp.StatusCode
 		}
-		// Only GET is retried; a PATCH is sent exactly once.
+		// Only GET is retried; any other method is sent exactly once.
 		retry := false
 		switch {
 		case method != http.MethodGet:
