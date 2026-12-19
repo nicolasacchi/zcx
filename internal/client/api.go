@@ -252,34 +252,6 @@ func (c *Client) ListRules(ctx context.Context, chatID string) (*RuleList, error
 	}
 }
 
-// GetPrompt returns the master prompt and its maximum length.
-func (c *Client) GetPrompt(ctx context.Context, chatID string) (*Prompt, error) {
-	var out struct {
-		Prompt Prompt `json:"prompt"`
-	}
-	if err := c.getJSON(ctx, chatPath(chatID, "prompt"), nil, &out); err != nil {
-		return nil, err
-	}
-	return &out.Prompt, nil
-}
-
-// UpdatePrompt REPLACES the whole master prompt (PATCH). Last write wins: there
-// is no ETag. It is never retried after a network error. Callers must have
-// passed the safety gate (see the prompt feature); this method does not.
-func (c *Client) UpdatePrompt(ctx context.Context, chatID, masterPrompt string) (*Prompt, error) {
-	b, err := c.do(ctx, http.MethodPatch, chatPath(chatID, "prompt"), nil, map[string]string{"master_prompt": masterPrompt})
-	if err != nil {
-		return nil, err
-	}
-	var out struct {
-		Prompt Prompt `json:"prompt"`
-	}
-	if err := json.Unmarshal(b, &out); err != nil {
-		return nil, fmt.Errorf("decode prompt response: %w", err)
-	}
-	return &out.Prompt, nil
-}
-
 // ListCustomTools returns every custom tool (skill) of the chat.
 func (c *Client) ListCustomTools(ctx context.Context, chatID string) ([]CustomTool, error) {
 	return listAll[CustomTool](ctx, c, chatPath(chatID, "custom_tools"), "custom_tools", nil)

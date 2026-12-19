@@ -49,8 +49,7 @@ Auth: ZIPCHAT_API_TOKEN, ~/.config/zipchat/env, or --token (zc- chat token or
 zcu- user token). Chat id: --chat, ZCX_CHAT_ID, config.toml, or auto-detected
 when the token sees exactly one chat. Run 'zcx config doctor' to check setup.
 
-The only write zcx performs is 'prompt push' / 'prompt restore', guarded by a
-base-sha check, a diff, --yes, a local backup and a post-write verification.`,
+zcx is read-only: it sends GET requests only.`,
 	SilenceUsage:  true,
 	SilenceErrors: true,
 }
