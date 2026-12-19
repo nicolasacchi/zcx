@@ -52,6 +52,27 @@ func TestPromptVerbsFailFastWithoutAPICall(t *testing.T) {
 	}
 }
 
+func TestPromptVerbsHelpPrintsHelp(t *testing.T) {
+	t.Setenv("ZCX_CHAT_ID", "40404")
+	for _, verb := range []string{"get", "pull", "diff", "push", "restore"} {
+		t.Run(verb, func(t *testing.T) {
+			cap, stdout, stderr, err := runZcx(t, nil, "prompt", verb, "--help")
+			if err != nil || exitCode(err) != 0 {
+				t.Fatalf("--help must exit 0, got %v", err)
+			}
+			if !strings.Contains(stdout, "Usage:") || !strings.Contains(stdout, "zcx prompt "+verb) {
+				t.Fatalf("no help text on stdout: %q", stdout)
+			}
+			if strings.Contains(stdout+stderr, "Error:") || strings.Contains(stdout+stderr, "\"ok\": false") {
+				t.Fatalf("help printed the deprecation error: %q %q", stdout, stderr)
+			}
+			if len(cap.Requests) != 0 {
+				t.Fatalf("API called: %v", cap.Paths())
+			}
+		})
+	}
+}
+
 func TestPromptHistoryStillWorks(t *testing.T) {
 	t.Setenv("ZCX_CHAT_ID", "40404")
 	cap, stdout, _, err := runZcx(t, func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }, "prompt", "history", "--json")

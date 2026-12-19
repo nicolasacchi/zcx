@@ -35,9 +35,16 @@ func promptCmd() *cobra.Command {
 
 	removed := func(use, short string) *cobra.Command {
 		return &cobra.Command{
-			Use:                use,
-			Short:              short + " (unavailable: endpoint removed, use 'zcx rules')",
-			DisableFlagParsing: true,
+			Use:   use,
+			Short: short + " (unavailable: endpoint removed, use 'zcx rules')",
+			Long: short + ".\n\nUnavailable: the vendor removed the master prompt endpoint. Running this verb\n" +
+				"exits 6 (deprecated_endpoint) without calling the API; read an agent's\n" +
+				"instructions with 'zcx rules list'.",
+			// Old invocations may carry flags that no longer exist; they must still
+			// reach RunE and get the deprecation error. --help is handled by cobra
+			// before RunE, so it prints help and exits 0.
+			Args:               cobra.ArbitraryArgs,
+			FParseErrWhitelist: cobra.FParseErrWhitelist{UnknownFlags: true},
 			RunE:               func(cmd *cobra.Command, args []string) error { return errPromptRemoved() },
 		}
 	}
