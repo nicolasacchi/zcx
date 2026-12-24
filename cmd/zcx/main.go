@@ -1,6 +1,6 @@
 // Command zcx is the Zipchat Backend API explorer: read-only analytics for a
-// Zipchat assistant (conversations, escalations, KPIs, prompt audit) plus a
-// heavily guarded prompt push. A fleet sibling of pmx/ddx/stx.
+// Zipchat assistant (conversations, escalations, KPIs, prompt audit). A fleet
+// sibling of pmx/ddx/stx.
 package main
 
 import (

@@ -97,7 +97,8 @@ Notes:
 
 - TTY: table. Pipe, `--json` or `--jq`: JSON.
 - `--jq` uses **gjson** syntax, not jq (`#.id`, `#.{a:A}`).
-- `CLAUDECODE=1` (agent mode): JSON plus a 100-row cap and a `{"truncated":true,"shown":N,"total":M}` marker; `--limit 0` for all.
+- `CLAUDECODE=1` (agent mode): JSON plus a 100-row cap with a `note:` on stderr; `--limit 0` for all.
+- `conversations list` reads one page (50 rows) by default and says on stderr when more exist; `--all` or `--limit 0` returns every conversation.
 - Progress goes to stderr.
 
 ## Exit codes (clicore canonical)

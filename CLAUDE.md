@@ -18,7 +18,7 @@ Token: `--token` > `ZIPCHAT_API_TOKEN` > `~/.config/zipchat/env` > `~/.config/zc
 
 ## Output and exit codes
 
-TTY: table. Non-TTY/`--json`/`--jq`: JSON (`--jq` is gjson, not jq). `CLAUDECODE=1`: 100-row cap + truncated marker. Exit codes from `clicore/cierrors`: 0 ok, 1 generic/network, 2 auth, 3 validation (400/409/422), 4 not found, 5 rate limited, 6 write refused (`write_locked`), 7 async timeout.
+TTY: table. Non-TTY/`--json`/`--jq`: JSON (`--jq` is gjson, not jq). `CLAUDECODE=1`: 100-row cap + a `note:` on stderr, lifted by an explicit `--limit 0`. Exit codes from `clicore/cierrors`: 0 ok, 1 generic/network, 2 auth, 3 validation (400/409/422), 4 not found, 5 rate limited, 6 write refused (`write_locked`), 7 async timeout.
 
 ## Write safety
 

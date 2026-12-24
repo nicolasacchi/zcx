@@ -144,10 +144,17 @@ func isJSONMode() bool { return output.IsJSON(jsonFlag, jqFilter()) }
 
 func jqFilter() string { return jqFlag }
 
+// unbounded reports an explicit --limit 0: every row, also for agent callers.
+func unbounded() bool {
+	return limitFlag <= 0 && rootCmd.PersistentFlags().Changed("limit")
+}
+
 // printData applies the agent row cap then renders a table (TTY + registered
 // command) or JSON. command is the output.RegisterColumns key ("" = JSON).
 func printData(command string, data []byte) error {
-	data = output.CapArray(data, limitFlag)
+	if !unbounded() {
+		data = output.CapArray(data, limitFlag)
+	}
 	return output.PrintData(command, data, isJSONMode(), jqFlag)
 }
 

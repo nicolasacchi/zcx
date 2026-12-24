@@ -227,7 +227,7 @@ func LoadFile(path string) (*File, error) {
 		if os.IsNotExist(err) {
 			return &f, nil
 		}
-		return nil, fmt.Errorf("parse %s: %w", path, err)
+		return nil, fmt.Errorf("parse %s: %w", path, cliconfig.SafeParseError(err))
 	}
 	return &f, nil
 }
