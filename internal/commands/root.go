@@ -11,6 +11,7 @@
 package commands
 
 import (
+	"github.com/nicolasacchi/clicore/cobrahelp"
 	"github.com/spf13/cobra"
 )
 
@@ -42,7 +43,7 @@ var rootCmd = &cobra.Command{
 support assistant for e-commerce) - built for humans AND for LLM/agent use.
 
 Humans get tables on a TTY; pipes, --json, --jq and Claude Code (CLAUDECODE=1)
-get clean JSON with an agent row cap and a truncated marker. Times shown to
+get clean JSON with an agent row cap, noted on stderr. Times shown to
 humans are Europe/Rome; the API speaks UTC.
 
 Auth: ZIPCHAT_API_TOKEN, ~/.config/zipchat/env, or --token (zc- chat token or
@@ -72,7 +73,7 @@ func SetVersion(v string) {
 }
 
 // Execute runs the CLI.
-func Execute() error { return Root().Execute() }
+func Execute() error { return cobrahelp.Execute(Root()) }
 
 func init() {
 	pf := rootCmd.PersistentFlags()
@@ -80,7 +81,7 @@ func init() {
 	pf.StringVar(&chatFlag, "chat", "", "Chat id (overrides ZCX_CHAT_ID/config; auto-detected when the token sees one chat)")
 	pf.BoolVar(&jsonFlag, "json", false, "Force JSON output (auto-enabled when stdout is not a TTY)")
 	pf.StringVar(&jqFlag, "jq", "", "Apply a gjson path filter to JSON output (gjson syntax, not jq)")
-	pf.IntVar(&limitFlag, "limit", 0, "Max rows to return (0 = unbounded; agent default 100 under CLAUDECODE)")
+	pf.IntVar(&limitFlag, "limit", 0, "Max rows to return (an explicit 0 = unbounded; when not set, at most 100 under CLAUDECODE)")
 	pf.BoolVarP(&verboseFlag, "verbose", "v", false, "Print request details to stderr (URLs redacted)")
 	pf.BoolVarP(&quietFlag, "quiet", "q", false, "Suppress progress and non-error stderr output")
 	pf.BoolVar(&yesFlag, "yes", false, "Confirm a state-changing operation (alias: --confirm)")

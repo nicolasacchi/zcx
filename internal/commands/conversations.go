@@ -1,8 +1,10 @@
 package commands
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -46,7 +48,7 @@ func newConversationsCmd() *cobra.Command {
 	var all bool
 	list := &cobra.Command{
 		Use:   "list",
-		Short: "List conversations (newest activity first; one page unless --all or --limit)",
+		Short: "List conversations (newest activity first; one page of 50 unless --all or --limit)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			now := time.Now()
@@ -70,13 +72,21 @@ func newConversationsCmd() *cobra.Command {
 				return err
 			}
 			var convs []client.Conversation
-			if all || limitFlag > 0 {
+			everything := unbounded() || (all && limitFlag <= 0)
+			if everything || limitFlag > 0 {
 				convs, err = e.Client.ListAllConversations(ctx(), e.ChatID, o, limitFlag)
 			} else {
 				var p *client.ConversationPage
 				p, err = e.Client.ListConversations(ctx(), e.ChatID, o)
 				if p != nil {
 					convs = p.Conversations
+					if p.Pagination.HasNextPage && !quietFlag {
+						of := ""
+						if p.Pagination.TotalCount > 0 {
+							of = fmt.Sprintf(" of %d", p.Pagination.TotalCount)
+						}
+						fmt.Fprintf(os.Stderr, "note: showing %d%s conversations; use --all or --limit N for more\n", len(convs), of)
+					}
 				}
 			}
 			if err != nil {
@@ -85,12 +95,19 @@ func newConversationsCmd() *cobra.Command {
 			if convs == nil {
 				convs = []client.Conversation{}
 			}
+			if everything { // --all, like --limit 0, is not cut by the agent row cap
+				data, err := json.Marshal(convs)
+				if err != nil {
+					return err
+				}
+				return output.PrintData("conversations.list", data, isJSONMode(), jqFlag)
+			}
 			return printValue("conversations.list", convs)
 		},
 	}
 	list.Flags().StringVar(&since, "since", "", "only conversations with a message since (7d, 24h, RFC3339, Rome date)")
 	list.Flags().StringVar(&updatedSince, "updated-since", "", "only conversations updated since")
-	list.Flags().BoolVar(&all, "all", false, "follow every page")
+	list.Flags().BoolVar(&all, "all", false, "every conversation (same as --limit 0)")
 
 	get := &cobra.Command{
 		Use:   "get <id>",
