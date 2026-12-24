@@ -2,7 +2,6 @@ package commands
 
 import (
 	"context"
-	"errors"
 	"os"
 	"os/signal"
 
@@ -29,7 +28,7 @@ func syncCmd() *cobra.Command {
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if offlineFlag {
-				return errors.New("sync needs the network; drop --offline")
+				return errOffline()
 			}
 			e, err := getEnv(true, false)
 			if err != nil {

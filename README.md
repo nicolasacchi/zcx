@@ -58,7 +58,7 @@ Built-in start page classes: `home` (`/`), `pdp` (`/products/`, `/product/`), `c
 
 ## Global flags
 
-`--chat`, `--token`, `--json`, `--jq <gjson path>`, `--limit N` (0 = unbounded), `--offline` (cache only, no network), `-q/--quiet`, `-v/--verbose` (URLs redacted), `--yes`/`--confirm`, `--dry-run`.
+`--chat`, `--token`, `--json`, `--jq <gjson path>`, `--limit N` (0 = unbounded), `--offline` (no network calls: `stats`, `escalations`, `export transcripts` and `prompt history` work from the local cache, `config doctor` skips the API checks, commands that need the API fail), `-q/--quiet`, `-v/--verbose` (URLs redacted), `--yes`/`--confirm`, `--dry-run`.
 
 ## Commands
 

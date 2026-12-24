@@ -74,10 +74,16 @@ func missingTokenErr() error {
 		Hint: "set ZIPCHAT_API_TOKEN, add it to ~/.config/zipchat/env, or pass --token"}
 }
 
+// errOffline is returned by a command that has no cached data to work from.
+func errOffline() error {
+	return errors.New("this command needs the network; drop --offline (stats, escalations, export transcripts and prompt history work from the local cache)")
+}
+
 // getEnv is the standard preamble of a command. needChat=false skips chat
 // resolution (e.g. `chats list`). With offline=true no token is required and
 // no network call is made: the chat id comes from flag/env/config or, failing
-// that, from the only chat directory present in the data dir.
+// that, from the only chat directory present in the data dir. offline=false
+// means that the command needs the API, so it fails under --offline.
 func getEnv(needChat, offline bool) (*Env, error) {
 	cfg, err := loadConfig()
 	if err != nil {
@@ -91,6 +97,9 @@ func getEnv(needChat, offline bool) (*Env, error) {
 			}
 		}
 		return e, nil
+	}
+	if offlineFlag {
+		return nil, errOffline()
 	}
 	if cfg.Token == "" {
 		return nil, missingTokenErr()

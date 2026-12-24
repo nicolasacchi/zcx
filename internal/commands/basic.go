@@ -83,7 +83,7 @@ func configCmd() *cobra.Command {
 		},
 		&cobra.Command{
 			Use:   "doctor",
-			Short: "Check token, chat id, API reachability, rate limit and data dir permissions",
+			Short: "Check token, chat id, API reachability, rate limit and data dir permissions (--offline skips the API)",
 			Args:  cobra.NoArgs,
 			RunE:  runDoctor,
 		},
@@ -109,7 +109,9 @@ func runDoctor(cmd *cobra.Command, args []string) error {
 
 	exit := 1
 	chatID, chatSource := cfg.ChatID, cfg.ChatSource
-	if cfg.Token != "" {
+	if offlineFlag {
+		report["api"] = map[string]any{"skipped": "--offline"}
+	} else if cfg.Token != "" {
 		cl := newClient(cfg)
 		start := time.Now()
 		chats, err := cl.ListChats(ctx())

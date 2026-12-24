@@ -61,6 +61,9 @@ func promptCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			e, err := getEnv(true, true)
 			if err != nil {
+				if offlineFlag {
+					return err
+				}
 				if e, err = getEnv(true, false); err != nil {
 					return err
 				}
