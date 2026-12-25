@@ -125,10 +125,10 @@ func (c *Client) ListConversations(ctx context.Context, chatID string, o ListCon
 	return &ConversationPage{Conversations: items, Pagination: p}, nil
 }
 
-// EachConversation pages through the list (starting at o.Page, page size
-// o.PerPage or 100) calling fn per conversation. fn returning ErrStop ends the
-// walk with a nil error; any other error aborts.
-func (c *Client) EachConversation(ctx context.Context, chatID string, o ListConversationsOptions, fn func(Conversation) error) error {
+// eachConversationPage pages through the list (starting at o.Page, page size
+// o.PerPage or 100) calling fn per page. fn returning ErrStop ends the walk with
+// a nil error; any other error aborts.
+func (c *Client) eachConversationPage(ctx context.Context, chatID string, o ListConversationsOptions, fn func(*ConversationPage) error) error {
 	if o.PerPage <= 0 {
 		o.PerPage = MaxPerPage
 	}
@@ -140,13 +140,11 @@ func (c *Client) EachConversation(ctx context.Context, chatID string, o ListConv
 		if err != nil {
 			return err
 		}
-		for _, cv := range pg.Conversations {
-			if err := fn(cv); err != nil {
-				if errors.Is(err, ErrStop) {
-					return nil
-				}
-				return err
+		if err := fn(pg); err != nil {
+			if errors.Is(err, ErrStop) {
+				return nil
 			}
+			return err
 		}
 		if !pg.Pagination.HasNextPage || len(pg.Conversations) == 0 {
 			return nil
@@ -155,18 +153,35 @@ func (c *Client) EachConversation(ctx context.Context, chatID string, o ListConv
 	}
 }
 
-// ListAllConversations collects conversations across pages; limit <= 0 means
-// all.
-func (c *Client) ListAllConversations(ctx context.Context, chatID string, o ListConversationsOptions, limit int) ([]Conversation, error) {
-	var out []Conversation
-	err := c.EachConversation(ctx, chatID, o, func(cv Conversation) error {
-		out = append(out, cv)
-		if limit > 0 && len(out) >= limit {
-			return ErrStop
+// EachConversation is eachConversationPage with fn called per conversation.
+func (c *Client) EachConversation(ctx context.Context, chatID string, o ListConversationsOptions, fn func(Conversation) error) error {
+	return c.eachConversationPage(ctx, chatID, o, func(pg *ConversationPage) error {
+		for _, cv := range pg.Conversations {
+			if err := fn(cv); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
-	return out, err
+}
+
+// ListAllConversations collects conversations across pages; limit <= 0 means
+// all. The Pagination is the one of the last page read, with HasNextPage true
+// when the limit left conversations out, on that page or after it.
+func (c *Client) ListAllConversations(ctx context.Context, chatID string, o ListConversationsOptions, limit int) ([]Conversation, Pagination, error) {
+	var out []Conversation
+	var last Pagination
+	err := c.eachConversationPage(ctx, chatID, o, func(pg *ConversationPage) error {
+		out = append(out, pg.Conversations...)
+		last = pg.Pagination
+		if limit <= 0 || len(out) < limit {
+			return nil
+		}
+		last.HasNextPage = last.HasNextPage || len(out) > limit
+		out = out[:limit]
+		return ErrStop
+	})
+	return out, last, err
 }
 
 // GetConversationPage fetches ONE page of messages of a conversation.

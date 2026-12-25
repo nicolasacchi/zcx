@@ -44,13 +44,21 @@ func TestConversationsListLimits(t *testing.T) {
 			{"--quiet", 50, ""},
 			{"--limit 0", 230, ""},
 			{"--all", 230, ""},
-			{"--limit 120", 120, ""},
-			{"--all --limit 120", 120, ""},
+			{"--limit 120", 120, "showing 120 of 230 conversations; raise --limit"},
+			{"--all --limit 120", 120, "showing 120 of 230 conversations; raise --limit"},
+			{"--limit 200", 200, "showing 200 of 230 conversations"}, // cut at a page end
+			{"--limit 210", 210, "showing 210 of 230 conversations"}, // cut on the last page
+			{"--limit 120 --quiet", 120, ""},
+			{"--limit 230", 230, ""},
+			{"--limit 500", 230, ""},
 		} {
 			args := append([]string{"conversations", "list"}, strings.Fields(tc.flags)...)
-			_, out, stderr, err := runZcx(t, pagedConversations(230), args...)
+			reqs, out, stderr, err := runZcx(t, pagedConversations(230), args...)
 			if err != nil {
 				t.Fatalf("%q: %v", tc.flags, err)
+			}
+			if tc.flags == "--limit 200" && len(reqs.Requests) != 2 {
+				t.Errorf("%q: %d requests, want 2", tc.flags, len(reqs.Requests))
 			}
 			if got := gjson.Get(out, "#").Int(); got != tc.rows {
 				t.Errorf("agent=%q %q: %d rows, want %d", agent, tc.flags, got, tc.rows)
