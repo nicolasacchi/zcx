@@ -77,7 +77,7 @@ func TestListConversationsParamsAndEach(t *testing.T) {
 	})
 	since := time.Date(2026, 10, 1, 8, 0, 0, 0, time.FixedZone("x", 7200))
 	o := ListConversationsOptions{UpdatedAtSince: since, LastMessageAtSince: since}
-	all, err := c.ListAllConversations(context.Background(), "40404", o, 0)
+	all, _, err := c.ListAllConversations(context.Background(), "40404", o, 0)
 	if err != nil || len(all) != 10 {
 		t.Fatalf("%v len=%d", err, len(all))
 	}
@@ -90,9 +90,9 @@ func TestListConversationsParamsAndEach(t *testing.T) {
 			t.Errorf("query %q lacks %s", q, frag)
 		}
 	}
-	got, err := c.ListAllConversations(context.Background(), "1", ListConversationsOptions{}, 3)
-	if err != nil || len(got) != 3 {
-		t.Errorf("limit: %v %d", err, len(got))
+	got, p, err := c.ListAllConversations(context.Background(), "1", ListConversationsOptions{}, 3)
+	if err != nil || len(got) != 3 || !p.HasNextPage {
+		t.Errorf("limit: %v %d %+v", err, len(got), p)
 	}
 }
 

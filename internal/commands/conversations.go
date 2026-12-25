@@ -41,6 +41,19 @@ func convRomeCell(v any) string {
 	return timeparse.FormatRome(t)
 }
 
+// noteMoreConversations says on stderr that the list was cut, and how to get the
+// rest.
+func noteMoreConversations(shown int, p client.Pagination, hint string) {
+	if !p.HasNextPage || quietFlag {
+		return
+	}
+	of := ""
+	if p.TotalCount > 0 {
+		of = fmt.Sprintf(" of %d", p.TotalCount)
+	}
+	fmt.Fprintf(os.Stderr, "note: showing %d%s conversations; %s\n", shown, of, hint)
+}
+
 func newConversationsCmd() *cobra.Command {
 	c := &cobra.Command{Use: "conversations", Short: "Read conversations"}
 
@@ -74,19 +87,17 @@ func newConversationsCmd() *cobra.Command {
 			var convs []client.Conversation
 			everything := unbounded() || (all && limitFlag <= 0)
 			if everything || limitFlag > 0 {
-				convs, err = e.Client.ListAllConversations(ctx(), e.ChatID, o, limitFlag)
+				var p client.Pagination
+				convs, p, err = e.Client.ListAllConversations(ctx(), e.ChatID, o, limitFlag)
+				if err == nil && limitFlag > 0 {
+					noteMoreConversations(len(convs), p, "raise --limit, or use --all without it")
+				}
 			} else {
 				var p *client.ConversationPage
 				p, err = e.Client.ListConversations(ctx(), e.ChatID, o)
 				if p != nil {
 					convs = p.Conversations
-					if p.Pagination.HasNextPage && !quietFlag {
-						of := ""
-						if p.Pagination.TotalCount > 0 {
-							of = fmt.Sprintf(" of %d", p.Pagination.TotalCount)
-						}
-						fmt.Fprintf(os.Stderr, "note: showing %d%s conversations; use --all or --limit N for more\n", len(convs), of)
-					}
+					noteMoreConversations(len(convs), p.Pagination, "use --all or --limit N for more")
 				}
 			}
 			if err != nil {
